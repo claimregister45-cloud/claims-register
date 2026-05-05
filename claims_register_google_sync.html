@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claims Register</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- Google API Client -->
+<script src="https://apis.google.com/js/api.js" async defer onload="gapiLoaded()"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#f8f7f4;--surface:#fff;--surface2:#f3f2ee;
+    --border:#e2e0d8;--border2:#ccc9be;
+    --text:#1a1917;--text2:#6b6860;--text3:#9c9a95;
+    --accent:#1d9e75;--accent-bg:#e1f5ee;--accent-text:#085041;
+    --danger:#e24b4a;--danger-bg:#fcebeb;--danger-text:#501313;
+    --warn:#ba7517;--warn-bg:#faeeda;--warn-text:#412402;
+    --info:#185fa5;--info-bg:#e6f1fb;--info-text:#042c53;
+    --radius:10px;--radius-sm:6px;
+    font-family:'Segoe UI',system-ui,sans-serif;
+  }
+  body{background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+  /* SETUP SCREEN */
+  #setup-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem}
+  .setup-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:2.5rem;width:100%;max-width:520px}
+  .setup-logo{display:flex;align-items:center;gap:10px;margin-bottom:1.5rem}
+  .setup-logo-icon{width:40px;height:40px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:700}
+  .setup-logo-text{font-size:20px;font-weight:600;color:var(--text)}
+  .setup-step{background:var(--surface2);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:1.2rem;margin-bottom:1rem}
+  .setup-step-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:.5rem;display:flex;align-items:center;gap:8px}
+  .step-num{width:22px;height:22px;background:var(--accent);color:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .setup-step p{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:.75rem}
+  .setup-step input{width:100%;padding:8px 10px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border .15s;margin-bottom:.5rem}
+  .setup-step input:focus{border-color:var(--accent)}
+  code{background:var(--surface2);border:0.5px solid var(--border);padding:2px 6px;border-radius:4px;font-size:11px;font-family:monospace;color:var(--accent-text);word-break:break-all}
+  .setup-note{font-size:11px;color:var(--text3);margin-top:.5rem;line-height:1.5}
+  .collapsible-header{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}
+  .collapsible-body{margin-top:.75rem}
+  .collapsible-body.hidden{display:none}
+  .chevron{transition:transform .2s}
+  .chevron.open{transform:rotate(180deg)}
+
+  /* AUTH SCREEN */
+  #auth-screen{display:none;align-items:center;justify-content:center;min-height:100vh;padding:2rem}
+  .auth-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:2.5rem;width:100%;max-width:400px;text-align:center}
+  .auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:2rem;justify-content:center}
+  .auth-logo-icon{width:40px;height:40px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;font-weight:700}
+  .auth-logo-text{font-size:20px;font-weight:600;color:var(--text)}
+  .auth-subtitle{font-size:13px;color:var(--text2);margin-bottom:1.5rem;line-height:1.6}
+  .google-signin-btn{display:inline-flex;align-items:center;gap:10px;padding:12px 24px;border:1.5px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;width:100%;justify-content:center}
+  .google-signin-btn:hover{background:var(--surface2);border-color:var(--accent)}
+  .google-icon{width:20px;height:20px}
+  #auth-alert{margin-top:1rem}
+
+  /* SYNC STATUS BAR */
+  .sync-bar{display:none;align-items:center;gap:8px;padding:6px 1.5rem;background:var(--info-bg);border-bottom:0.5px solid var(--info);font-size:12px;color:var(--info-text)}
+  .sync-bar.error{background:var(--danger-bg);border-color:var(--danger);color:var(--danger-text)}
+  .sync-bar.success{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-text)}
+  .sync-spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* APP SHELL */
+  #app{display:none;flex-direction:column;min-height:100vh}
+  .topbar{background:var(--surface);border-bottom:0.5px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;gap:12px;height:52px;position:sticky;top:0;z-index:100}
+  .topbar-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--text)}
+  .topbar-logo-icon{width:30px;height:30px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700}
+  .topbar-spacer{flex:1}
+  .topbar-user{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--info-bg);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .nav-tabs{display:flex;gap:2px;background:var(--surface2);border-bottom:0.5px solid var(--border);padding:0 1.5rem;overflow-x:auto}
+  .nav-tab{padding:10px 16px;border:none;background:none;color:var(--text2);font-size:13px;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;font-weight:500;margin-bottom:-0.5px;white-space:nowrap}
+  .nav-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .nav-tab:hover{color:var(--text)}
+  .page{display:none;padding:1.5rem;flex:1}
+  .page.active{display:block}
+
+  /* DASHBOARD */
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:1.5rem}
+  .stat-card{background:var(--surface2);border-radius:var(--radius-sm);padding:1rem;border:0.5px solid var(--border)}
+  .stat-label{font-size:11px;color:var(--text3);font-weight:500;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+  .stat-value{font-size:22px;font-weight:600;color:var(--text)}
+  .stat-sub{font-size:11px;color:var(--text3);margin-top:2px}
+  .month-selector{display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap}
+  .month-selector select{padding:6px 10px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none}
+  .section-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:1rem}
+
+  /* TABLE */
+  .table-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{padding:10px 12px;text-align:left;font-weight:500;color:var(--text2);font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:0.5px solid var(--border);background:var(--surface2)}
+  td{padding:10px 12px;border-bottom:0.5px solid var(--border);color:var(--text);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:var(--surface2)}
+  .total-row td{font-weight:600;background:var(--accent-bg);color:var(--accent-text)}
+  .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+  .badge-img{background:var(--accent-bg);color:var(--accent-text)}
+  .badge-no-img{background:var(--warn-bg);color:var(--warn-text)}
+  .img-thumb{width:32px;height:32px;border-radius:4px;object-fit:cover;border:0.5px solid var(--border);cursor:pointer}
+  .no-data{text-align:center;padding:3rem;color:var(--text3)}
+  .no-data-icon{font-size:2rem;margin-bottom:.5rem}
+
+  /* ADD CLAIM FORM */
+  .form-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:1.5rem;max-width:640px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .form-footer{display:flex;align-items:center;gap:12px;margin-top:1.5rem;padding-top:1.5rem;border-top:0.5px solid var(--border);flex-wrap:wrap}
+  .autosave-status{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:4px}
+  .form-group{margin-bottom:1rem}
+  .form-group label{display:block;font-size:12px;color:var(--text2);margin-bottom:4px;font-weight:500}
+  .form-group input,.form-group select,.form-group textarea{width:100%;padding:8px 10px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border .15s}
+  .form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+  .img-upload-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-sm);padding:1.5rem;text-align:center;cursor:pointer;transition:all .15s;position:relative}
+  .img-upload-zone:hover{border-color:var(--accent);background:var(--accent-bg)}
+  .img-upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .img-upload-zone.has-img{border-style:solid;border-color:var(--accent)}
+  .img-preview{max-width:100%;max-height:160px;border-radius:var(--radius-sm);margin-top:8px;display:block;margin:8px auto 0}
+  .required-notice{font-size:11px;color:var(--danger);display:flex;align-items:center;gap:4px;margin-top:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:var(--radius-sm);border:0.5px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;transition:all .15s;font-weight:500}
+  .btn:hover{background:var(--surface2)}
+  .btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn-primary:hover{background:#0f6e56;border-color:#0f6e56}
+  .btn-primary:disabled{background:#7cc9b2;border-color:#7cc9b2;cursor:not-allowed}
+  .btn-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+  .btn-sm{padding:5px 10px;font-size:12px}
+  .alert{padding:10px 14px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:1rem}
+  .alert-danger{background:var(--danger-bg);color:var(--danger-text);border:0.5px solid var(--danger)}
+  .alert-success{background:var(--accent-bg);color:var(--accent-text);border:0.5px solid var(--accent)}
+  .alert-info{background:var(--info-bg);color:var(--info-text);border:0.5px solid var(--info)}
+
+  /* SETTINGS */
+  .settings-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:1.5rem;max-width:540px;margin-bottom:1rem}
+  .settings-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:1rem;padding-bottom:.75rem;border-bottom:0.5px solid var(--border)}
+  .settings-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem 0;border-bottom:0.5px solid var(--border);gap:1rem}
+  .settings-row:last-child{border-bottom:none}
+  .settings-row label{font-size:13px;color:var(--text);font-weight:500;flex-shrink:0}
+  .settings-row select{padding:6px 10px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;min-width:180px}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border-radius:var(--radius);border:0.5px solid var(--border);padding:1.5rem;max-width:480px;width:90%;max-height:80vh;overflow:auto}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+  .modal-title{font-size:15px;font-weight:600}
+  .close-btn{background:none;border:none;cursor:pointer;font-size:18px;color:var(--text2);padding:0 4px}
+  .modal img{max-width:100%;border-radius:var(--radius-sm)}
+  .sync-info{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:4px;margin-top:.25rem}
+  .dot-green{color:var(--accent)}
+  .dot-orange{color:var(--warn)}
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP SCREEN ===== -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">
+      <div class="setup-logo-icon">CR</div>
+      <div class="setup-logo-text">Claims Register — Google Sync Setup</div>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:1.5rem;line-height:1.6">
+      This app uses <strong>Google Sheets</strong> to store your claims and <strong>Google Drive</strong> to store bill images — so data syncs across all your devices automatically. Complete the one-time setup below.
+    </p>
+
+    <!-- STEP 1 -->
+    <div class="setup-step">
+      <div class="setup-step-title collapsible-header" onclick="toggleStep(1)">
+        <span><span class="step-num">1</span> Create a Google Cloud Project &amp; OAuth Client ID</span>
+        <span class="chevron" id="chevron-1">▾</span>
+      </div>
+      <div class="collapsible-body" id="step-body-1">
+        <p>
+          1. Go to <strong>console.cloud.google.com</strong> → New Project.<br>
+          2. Enable APIs: <strong>Google Sheets API</strong> and <strong>Google Drive API</strong>.<br>
+          3. Go to <strong>APIs &amp; Services → Credentials → Create Credentials → OAuth 2.0 Client ID</strong>.<br>
+          4. Application type: <strong>Web application</strong>.<br>
+          5. Add your site URL to <strong>Authorized JavaScript origins</strong> (e.g. <code>http://localhost</code> or your hosted URL).<br>
+          6. Copy the <strong>Client ID</strong> below.
+        </p>
+        <p class="setup-note">⚠️ You only need to do this once. The Client ID is safe to include in front-end code.</p>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="setup-step">
+      <div class="setup-step-title collapsible-header" onclick="toggleStep(2)">
+        <span><span class="step-num">2</span> Create a Google Sheet</span>
+        <span class="chevron" id="chevron-2">▾</span>
+      </div>
+      <div class="collapsible-body" id="step-body-2">
+        <p>
+          1. Go to <strong>sheets.google.com</strong> → Create a new blank spreadsheet.<br>
+          2. Name it anything (e.g. "Claims Register Data").<br>
+          3. The app will auto-create all required sheets and headers on first run.<br>
+          4. Copy the <strong>Spreadsheet ID</strong> from the URL:<br>
+          <code>https://docs.google.com/spreadsheets/d/<strong>SPREADSHEET_ID</strong>/edit</code>
+        </p>
+      </div>
+    </div>
+
+    <!-- STEP 3: Enter credentials -->
+    <div class="setup-step">
+      <div class="setup-step-title">
+        <span class="step-num">3</span> Enter Your Credentials
+      </div>
+      <div id="setup-alert"></div>
+      <input type="text" id="setup-client-id" placeholder="OAuth 2.0 Client ID  (ends in .apps.googleusercontent.com)">
+      <input type="text" id="setup-sheet-id" placeholder="Google Spreadsheet ID">
+      <button class="btn btn-primary" style="width:100%;margin-top:.5rem" onclick="saveSetup()">&#10003; Save &amp; Continue</button>
+      <p class="setup-note">These values are saved in your browser's localStorage only and never sent anywhere else.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AUTH SCREEN (Google Sign In) ===== -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">CR</div>
+      <div class="auth-logo-text">Claims Register</div>
+    </div>
+    <p class="auth-subtitle">Sign in with your Google account. Your claims will sync across all your devices automatically.</p>
+    <div id="auth-alert"></div>
+    <button class="google-signin-btn" id="signin-btn" onclick="signInWithGoogle()">
+      <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Sign in with Google
+    </button>
+    <p style="font-size:11px;color:var(--text3);margin-top:1rem">
+      <a href="#" onclick="resetSetup()" style="color:var(--text3)">Change API settings</a>
+    </p>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <!-- Sync status bar -->
+  <div class="sync-bar" id="sync-bar">
+    <div class="sync-spinner" id="sync-spinner"></div>
+    <span id="sync-msg">Syncing…</span>
+    <span style="margin-left:auto;cursor:pointer;font-size:11px" onclick="hideSyncBar()">✕</span>
+  </div>
+
+  <div class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">CR</div>
+      Claims Register
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-user">
+      <div class="avatar" id="user-avatar">?</div>
+      <span id="user-name-display">User</span>
+      <button class="btn btn-sm" onclick="doSignOut()">Sign out</button>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('claims')">All Claims</button>
+    <button class="nav-tab" onclick="showPage('add')">+ Add Claim</button>
+    <button class="nav-tab" onclick="showPage('settings')">Settings</button>
+  </div>
+
+  <!-- DASHBOARD PAGE -->
+  <div class="page active" id="page-dashboard">
+    <div class="month-selector">
+      <select id="dash-month" onchange="renderDashboard()"></select>
+      <button class="btn btn-primary" onclick="downloadPDF()">↓ Download PDF Report</button>
+      <button class="btn" onclick="loadClaims(true)">↻ Refresh</button>
+    </div>
+    <div class="stat-grid" id="stat-grid"></div>
+    <div class="section-title">Claims this month</div>
+    <div class="table-wrap" id="dash-table-wrap"></div>
+  </div>
+
+  <!-- ALL CLAIMS PAGE -->
+  <div class="page" id="page-claims">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.75rem">
+      <div class="section-title" style="margin:0">All Claims</div>
+      <input type="text" placeholder="Search…" id="search-input" oninput="renderAllClaims()" style="padding:6px 10px;border:0.5px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;outline:none;width:200px">
+    </div>
+    <div class="table-wrap" id="all-claims-table"></div>
+  </div>
+
+  <!-- ADD CLAIM PAGE -->
+  <div class="page" id="page-add">
+    <div class="form-card">
+      <div class="section-title" id="form-title">New Claim</div>
+      <div id="form-alert"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Date *</label><input type="date" id="f-date"></div>
+        <div class="form-group"><label>Reference *</label><input type="text" id="f-ref" placeholder="INV-001"></div>
+      </div>
+      <div class="form-group"><label>Name / Description *</label><input type="text" id="f-name" placeholder="Vendor or description"></div>
+      <div class="form-group"><label>Cost *</label><input type="number" id="f-cost" placeholder="0.00" min="0" step="0.01"></div>
+      <div class="form-group">
+        <label>Bill Image *</label>
+        <div class="img-upload-zone" id="upload-zone">
+          <input type="file" id="f-img" accept="image/*" onchange="handleImageUpload(this)">
+          <div id="upload-label">
+            <div style="font-size:24px;margin-bottom:6px">📷</div>
+            <div style="font-size:13px;color:var(--text2)">Click or drag to upload bill image</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:4px">JPG, PNG, WEBP — required</div>
+          </div>
+          <img id="img-preview" class="img-preview" style="display:none" alt="preview">
+        </div>
+        <div class="required-notice" id="img-required" style="display:none">● Bill image is required to save</div>
+      </div>
+      <div class="form-footer">
+        <button class="btn btn-primary" id="save-btn" onclick="saveClaim()">Save Claim</button>
+        <button class="btn" onclick="clearForm()">Clear</button>
+        <div class="autosave-status" id="autosave-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS PAGE -->
+  <div class="page" id="page-settings">
+    <div class="settings-card">
+      <div class="settings-title">Preferences</div>
+      <div class="settings-row">
+        <label>Currency</label>
+        <select id="set-currency" onchange="saveSettings()">
+          <option value="INR">₹ INR — Indian Rupee</option>
+          <option value="USD">$ USD — US Dollar</option>
+          <option value="EUR">€ EUR — Euro</option>
+          <option value="GBP">£ GBP — British Pound</option>
+          <option value="AED">AED — UAE Dirham</option>
+          <option value="SGD">S$ SGD — Singapore Dollar</option>
+          <option value="JPY">¥ JPY — Japanese Yen</option>
+          <option value="AUD">A$ AUD — Australian Dollar</option>
+          <option value="CAD">C$ CAD — Canadian Dollar</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label>Language / Region</label>
+        <select id="set-lang" onchange="saveSettings()">
+          <option value="en-IN">English (India)</option>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="ta-IN">Tamil (India)</option>
+          <option value="hi-IN">Hindi (India)</option>
+          <option value="te-IN">Telugu (India)</option>
+          <option value="kn-IN">Kannada (India)</option>
+          <option value="ml-IN">Malayalam (India)</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-card">
+      <div class="settings-title">Google Account &amp; Sync</div>
+      <div class="settings-row">
+        <label>Signed in as</label>
+        <span style="font-size:13px;color:var(--text2)" id="settings-user-info"></span>
+      </div>
+      <div class="settings-row">
+        <label>Google Sheet</label>
+        <a id="sheet-link" href="#" target="_blank" style="font-size:12px;color:var(--info)">Open Sheet ↗</a>
+      </div>
+      <div class="settings-row">
+        <label>Force full sync</label>
+        <button class="btn btn-sm" onclick="loadClaims(true)">Sync Now</button>
+      </div>
+      <div class="settings-row">
+        <label>Delete all my data</label>
+        <button class="btn btn-sm btn-danger" onclick="confirmDeleteData()">Delete data</button>
+      </div>
+      <div class="settings-row">
+        <label>Change API settings</label>
+        <button class="btn btn-sm" onclick="resetSetup()">Reset Setup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMAGE MODAL -->
+<div class="modal-overlay" id="img-modal" onclick="closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title">Bill Image</span>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <img id="modal-img" src="" alt="Bill">
+  </div>
+</div>
+
+<script>
+// ===================== CONFIG =====================
+const CONFIG_KEY = 'cr_config_v2';
+const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file';
+const SHEET_CLAIMS = 'Claims';
+const SHEET_SETTINGS = 'Settings';
+const DRIVE_FOLDER_NAME = 'ClaimsRegister_Bills';
+
+let CONFIG = null;       // {clientId, sheetId}
+let tokenClient = null;
+let accessToken = null;
+let currentUser = null;
+let claims = [];         // local cache
+let settings = {currency:'INR', lang:'en-IN'};
+let editingId = null;
+let imageData = null;    // base64 for preview
+let driveFolderId = null;
+let gapiReady = false;
+let gisReady = false;
+
+const CURRENCY_SYMBOLS = {INR:'₹',USD:'$',EUR:'€',GBP:'£',AED:'AED',SGD:'S$',JPY:'¥',AUD:'A$',CAD:'C$'};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// ===================== SETUP =====================
+function loadConfig(){
+  const raw = localStorage.getItem(CONFIG_KEY);
+  if(raw) try { CONFIG = JSON.parse(raw); } catch(e){}
+}
+function saveSetup(){
+  const cid = document.getElementById('setup-client-id').value.trim();
+  const sid = document.getElementById('setup-sheet-id').value.trim();
+  if(!cid || !sid){
+    document.getElementById('setup-alert').innerHTML = '<div class="alert alert-danger">Please fill both fields.</div>';
+    return;
+  }
+  CONFIG = {clientId: cid, sheetId: sid};
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(CONFIG));
+  document.getElementById('setup-screen').style.display = 'none';
+  initGoogleAuth();
+}
+function resetSetup(){
+  localStorage.removeItem(CONFIG_KEY);
+  CONFIG = null;
+  location.reload();
+}
+function toggleStep(n){
+  const body = document.getElementById('step-body-'+n);
+  const ch = document.getElementById('chevron-'+n);
+  body.classList.toggle('hidden');
+  ch.classList.toggle('open');
+}
+
+// ===================== GOOGLE AUTH =====================
+function gapiLoaded(){
+  gapi.load('client', async () => {
+    await gapi.client.init({});
+    gapiReady = true;
+    tryStart();
+  });
+}
+function initGoogleAuth(){
+  if(!CONFIG) return;
+  // If gapi already loaded
+  if(typeof gapi !== 'undefined' && gapi.client){
+    gapi.client.init({}).then(() => { gapiReady = true; tryStart(); });
+  }
+  // GIS
+  if(typeof google !== 'undefined' && google.accounts){
+    initGIS();
+  } else {
+    // Wait for GIS script
+    const interval = setInterval(()=>{
+      if(typeof google !== 'undefined' && google.accounts){
+        clearInterval(interval); initGIS();
+      }
+    }, 200);
+  }
+}
+function initGIS(){
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.clientId,
+    scope: SCOPES,
+    callback: handleTokenResponse
+  });
+  gisReady = true;
+  tryStart();
+}
+function tryStart(){
+  if(!CONFIG) return;
+  // Try to restore token from sessionStorage
+  const saved = sessionStorage.getItem('cr_token');
+  const savedUser = sessionStorage.getItem('cr_user');
+  if(saved && savedUser){
+    accessToken = saved;
+    currentUser = JSON.parse(savedUser);
+    gapi.client.setToken({access_token: accessToken});
+    showApp();
+    return;
+  }
+  // Show sign-in screen
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+function signInWithGoogle(){
+  if(!gisReady){
+    setTimeout(signInWithGoogle, 300);
+    return;
+  }
+  tokenClient.requestAccessToken({prompt: 'consent'});
+}
+async function handleTokenResponse(resp){
+  if(resp.error){ showAuthAlert('Sign-in failed: ' + resp.error); return; }
+  accessToken = resp.access_token;
+  gapi.client.setToken({access_token: accessToken});
+  // Fetch user info
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: {Authorization: 'Bearer ' + accessToken}
+    });
+    const info = await res.json();
+    currentUser = {name: info.name, email: info.email, picture: info.picture};
+    sessionStorage.setItem('cr_token', accessToken);
+    sessionStorage.setItem('cr_user', JSON.stringify(currentUser));
+    showApp();
+  } catch(e){
+    showAuthAlert('Could not fetch user info. Please try again.');
+  }
+}
+function doSignOut(){
+  google.accounts.oauth2.revoke(accessToken, ()=>{});
+  sessionStorage.clear();
+  accessToken = null; currentUser = null; claims = []; editingId = null; imageData = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+function showAuthAlert(msg){
+  document.getElementById('auth-alert').innerHTML = `<div class="alert alert-danger">${msg}</div>`;
+}
+
+// ===================== APP INIT =====================
+async function showApp(){
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('app').style.flexDirection = 'column';
+
+  // User info
+  const initials = (currentUser.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  const avatarEl = document.getElementById('user-avatar');
+  if(currentUser.picture){
+    avatarEl.innerHTML = `<img src="${currentUser.picture}" alt="">`;
+  } else {
+    avatarEl.textContent = initials;
+  }
+  document.getElementById('user-name-display').textContent = currentUser.name;
+  document.getElementById('settings-user-info').textContent = currentUser.email;
+  document.getElementById('sheet-link').href = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/edit`;
+
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('f-date').value = today;
+  populateMonthSelector();
+
+  // Init sheet structure then load
+  showSyncBar('Setting up your data…');
+  await ensureSheetStructure();
+  await loadSettings();
+  await loadClaims(false);
+  hideSyncBar();
+  renderDashboard();
+}
+
+// ===================== SYNC BAR =====================
+function showSyncBar(msg, type=''){
+  const bar = document.getElementById('sync-bar');
+  bar.className = 'sync-bar' + (type?' '+type:'');
+  bar.style.display = 'flex';
+  document.getElementById('sync-msg').textContent = msg;
+  document.getElementById('sync-spinner').style.display = type ? 'none' : '';
+}
+function hideSyncBar(){
+  setTimeout(()=>{ document.getElementById('sync-bar').style.display = 'none'; }, 2000);
+}
+
+// ===================== GOOGLE SHEETS API =====================
+async function sheetsRequest(method, endpoint, body=null){
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.sheetId}${endpoint}`;
+  const opts = {
+    method,
+    headers: {'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json'}
+  };
+  if(body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if(!res.ok){
+    const err = await res.json();
+    throw new Error(err.error?.message || 'Sheets API error');
+  }
+  return res.json();
+}
+
+async function ensureSheetStructure(){
+  try {
+    // Get existing sheets
+    const meta = await sheetsRequest('GET', '?fields=sheets.properties.title');
+    const existing = (meta.sheets||[]).map(s=>s.properties.title);
+
+    const toAdd = [];
+    if(!existing.includes(SHEET_CLAIMS)) toAdd.push({addSheet:{properties:{title:SHEET_CLAIMS}}});
+    if(!existing.includes(SHEET_SETTINGS)) toAdd.push({addSheet:{properties:{title:SHEET_SETTINGS}}});
+
+    if(toAdd.length){
+      await sheetsRequest('POST', ':batchUpdate', {requests: toAdd});
+    }
+
+    // Ensure headers for Claims
+    const hdrRes = await sheetsRequest('GET', `/values/${SHEET_CLAIMS}!A1:G1`);
+    const hdr = (hdrRes.values||[])[0]||[];
+    if(!hdr.length){
+      await sheetsRequest('PUT', `/values/${SHEET_CLAIMS}!A1:G1?valueInputOption=RAW`, {
+        values: [['ID','Date','Reference','Name','Cost','DriveFileId','CreatedAt']]
+      });
+    }
+
+    // Ensure Drive folder
+    await ensureDriveFolder();
+  } catch(e){
+    console.error('ensureSheetStructure', e);
+    showSyncBar('Setup error: ' + e.message, 'error');
+  }
+}
+
+// ===================== GOOGLE DRIVE API =====================
+async function driveRequest(method, endpoint, body=null, isMultipart=false, boundary=null){
+  const url = `https://www.googleapis.com/drive/v3${endpoint}`;
+  const headers = {'Authorization': 'Bearer ' + accessToken};
+  if(isMultipart && boundary) headers['Content-Type'] = `multipart/related; boundary="${boundary}"`;
+  else if(!isMultipart && body) headers['Content-Type'] = 'application/json';
+  const opts = {method, headers};
+  if(body) opts.body = body;
+  const res = await fetch(url, opts);
+  if(!res.ok){ const err = await res.json(); throw new Error(err.error?.message || 'Drive API error'); }
+  return res.json();
+}
+
+async function ensureDriveFolder(){
+  if(driveFolderId) return;
+  // Search for existing folder
+  const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+    headers: {Authorization: 'Bearer ' + accessToken}
+  });
+  const data = await res.json();
+  if(data.files && data.files.length){
+    driveFolderId = data.files[0].id;
+  } else {
+    // Create folder
+    const create = await driveRequest('POST', '/files', {
+      name: DRIVE_FOLDER_NAME,
+      mimeType: 'application/vnd.google-apps.folder'
+    });
+    driveFolderId = create.id;
+  }
+}
+
+async function uploadImageToDrive(base64Data, filename){
+  await ensureDriveFolder();
+  // Extract mime and data
+  const match = base64Data.match(/^data:(.+);base64,(.+)$/);
+  if(!match) throw new Error('Invalid image data');
+  const mimeType = match[1];
+  const b64 = match[2];
+
+  const boundary = 'cr_boundary_' + Date.now();
+  const metadata = JSON.stringify({name: filename, parents: [driveFolderId]});
+  const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--${boundary}--`;
+
+  const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + accessToken,
+      'Content-Type': `multipart/related; boundary="${boundary}"`
+    },
+    body
+  });
+  if(!res.ok){ const e = await res.json(); throw new Error(e.error?.message); }
+  const data = await res.json();
+  return data.id;
+}
+
+async function getImageFromDrive(fileId){
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: {Authorization: 'Bearer ' + accessToken}
+  });
+  if(!res.ok) return null;
+  const blob = await res.blob();
+  return new Promise(resolve => {
+    const r = new FileReader();
+    r.onload = e => resolve(e.target.result);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function deleteFileFromDrive(fileId){
+  if(!fileId) return;
+  await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    method: 'DELETE',
+    headers: {Authorization: 'Bearer ' + accessToken}
+  });
+}
+
+// ===================== CLAIMS CRUD =====================
+async function loadClaims(showBar=true){
+  if(showBar) showSyncBar('Loading claims…');
+  try {
+    const res = await sheetsRequest('GET', `/values/${SHEET_CLAIMS}!A2:G`);
+    const rows = res.values || [];
+    claims = rows.map(r => ({
+      id: r[0]||'',
+      date: r[1]||'',
+      ref: r[2]||'',
+      name: r[3]||'',
+      cost: parseFloat(r[4])||0,
+      driveFileId: r[5]||'',
+      image: null // loaded on demand
+    })).filter(c=>c.id);
+    if(showBar){ showSyncBar('Synced ✓', 'success'); hideSyncBar(); }
+    renderAllClaims();
+    renderDashboard();
+  } catch(e){
+    if(showBar) showSyncBar('Sync failed: ' + e.message, 'error');
+    console.error(e);
+  }
+}
+
+async function addClaimToSheet(claim){
+  const row = [claim.id, claim.date, claim.ref, claim.name, claim.cost, claim.driveFileId, claim.createdAt];
+  await sheetsRequest('POST', `/values/${SHEET_CLAIMS}!A:G:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    values: [row]
+  });
+}
+
+async function updateClaimInSheet(claim){
+  // Find row number
+  const res = await sheetsRequest('GET', `/values/${SHEET_CLAIMS}!A:A`);
+  const ids = (res.values||[]).map(r=>r[0]);
+  const rowIdx = ids.indexOf(claim.id);
+  if(rowIdx === -1) throw new Error('Claim not found in sheet');
+  const rowNum = rowIdx + 1;
+  await sheetsRequest('PUT', `/values/${SHEET_CLAIMS}!A${rowNum}:G${rowNum}?valueInputOption=RAW`, {
+    values: [[claim.id, claim.date, claim.ref, claim.name, claim.cost, claim.driveFileId, claim.createdAt]]
+  });
+}
+
+async function deleteClaimFromSheet(claimId, driveFileId){
+  // Find row
+  const res = await sheetsRequest('GET', `/values/${SHEET_CLAIMS}!A:A`);
+  const ids = (res.values||[]).map(r=>r[0]);
+  const rowIdx = ids.indexOf(claimId);
+  if(rowIdx === -1) return;
+  const rowNum = rowIdx + 1;
+  // Get sheet id for Claims tab
+  const meta = await sheetsRequest('GET', '?fields=sheets.properties');
+  const claimsSheet = (meta.sheets||[]).find(s=>s.properties.title===SHEET_CLAIMS);
+  if(!claimsSheet) return;
+  const sheetId = claimsSheet.properties.sheetId;
+  await sheetsRequest('POST', ':batchUpdate', {
+    requests: [{deleteDimension:{range:{sheetId, dimension:'ROWS', startIndex:rowNum-1, endIndex:rowNum}}}]
+  });
+  // Delete image from Drive
+  if(driveFileId) await deleteFileFromDrive(driveFileId);
+}
+
+// ===================== SETTINGS (Sheet) =====================
+async function loadSettings(){
+  try {
+    const res = await sheetsRequest('GET', `/values/${SHEET_SETTINGS}!A:B`);
+    const rows = res.values || [];
+    const map = {};
+    rows.forEach(r=>{ if(r[0]) map[r[0]] = r[1]; });
+    const userKey = 'settings_' + currentUser.email;
+    if(map[userKey]){
+      settings = JSON.parse(map[userKey]);
+    }
+  } catch(e){ console.warn('loadSettings', e); }
+  document.getElementById('set-currency').value = settings.currency;
+  document.getElementById('set-lang').value = settings.lang;
+}
+
+async function saveSettings(){
+  settings = {currency: document.getElementById('set-currency').value, lang: document.getElementById('set-lang').value};
+  try {
+    const userKey = 'settings_' + currentUser.email;
+    // Find if row exists
+    const res = await sheetsRequest('GET', `/values/${SHEET_SETTINGS}!A:A`);
+    const keys = (res.values||[]).map(r=>r[0]);
+    const rowIdx = keys.indexOf(userKey);
+    if(rowIdx === -1){
+      await sheetsRequest('POST', `/values/${SHEET_SETTINGS}!A:B:append?valueInputOption=RAW`, {
+        values: [[userKey, JSON.stringify(settings)]]
+      });
+    } else {
+      const rowNum = rowIdx + 1;
+      await sheetsRequest('PUT', `/values/${SHEET_SETTINGS}!A${rowNum}:B${rowNum}?valueInputOption=RAW`, {
+        values: [[userKey, JSON.stringify(settings)]]
+      });
+    }
+  } catch(e){ console.warn('saveSettings', e); }
+  renderDashboard(); renderAllClaims();
+}
+
+// ===================== CLAIM FORM =====================
+function handleImageUpload(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    imageData = e.target.result;
+    document.getElementById('upload-zone').classList.add('has-img');
+    document.getElementById('upload-label').style.display = 'none';
+    const prev = document.getElementById('img-preview');
+    prev.src = imageData; prev.style.display = 'block';
+    document.getElementById('img-required').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function saveClaim(){
+  const date = document.getElementById('f-date').value;
+  const ref  = document.getElementById('f-ref').value.trim();
+  const name = document.getElementById('f-name').value.trim();
+  const cost = document.getElementById('f-cost').value;
+  if(!date||!ref||!name||!cost){ alert('Please fill in all required fields.'); return; }
+  if(!imageData && !editingId){ document.getElementById('img-required').style.display='flex'; alert('Bill image is required.'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  showSyncBar('Uploading to Google Drive…');
+
+  try {
+    let driveFileId = '';
+    if(imageData){
+      const filename = `bill_${Date.now()}.jpg`;
+      driveFileId = await uploadImageToDrive(imageData, filename);
+    }
+
+    if(editingId){
+      // Keep old driveFileId if no new image
+      const existing = claims.find(c=>c.id===editingId);
+      if(!imageData && existing) driveFileId = existing.driveFileId;
+      const claim = {id:editingId, date, ref, name, cost:parseFloat(cost), driveFileId, createdAt: existing?.createdAt||new Date().toISOString()};
+      showSyncBar('Updating claim in Google Sheets…');
+      await updateClaimInSheet(claim);
+      const idx = claims.findIndex(c=>c.id===editingId);
+      if(idx>-1){ claims[idx] = {...claim, image: null}; }
+    } else {
+      const claim = {id: Date.now().toString(), date, ref, name, cost:parseFloat(cost), driveFileId, createdAt: new Date().toISOString()};
+      showSyncBar('Saving claim to Google Sheets…');
+      await addClaimToSheet(claim);
+      claims.push({...claim, image: null});
+    }
+
+    showSyncBar('Saved ✓', 'success');
+    hideSyncBar();
+    clearForm();
+    showPage('claims');
+    renderAllClaims();
+    renderDashboard();
+  } catch(e){
+    showSyncBar('Error: ' + e.message, 'error');
+    alert('Error saving claim: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save Claim';
+  }
+}
+
+function clearForm(){
+  editingId = null; imageData = null;
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('f-ref').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-cost').value = '';
+  document.getElementById('upload-zone').classList.remove('has-img');
+  document.getElementById('upload-label').style.display = 'block';
+  document.getElementById('img-preview').style.display = 'none';
+  document.getElementById('img-preview').src = '';
+  document.getElementById('img-required').style.display = 'none';
+  document.getElementById('autosave-status').innerHTML = '';
+  document.getElementById('form-title').textContent = 'New Claim';
+  document.getElementById('f-img').value = '';
+}
+
+function editClaim(id){
+  const c = claims.find(x=>x.id===id);
+  if(!c) return;
+  editingId = id;
+  imageData = c.image || null;
+  document.getElementById('f-date').value = c.date;
+  document.getElementById('f-ref').value = c.ref;
+  document.getElementById('f-name').value = c.name;
+  document.getElementById('f-cost').value = c.cost;
+  if(c.image){
+    document.getElementById('upload-zone').classList.add('has-img');
+    document.getElementById('upload-label').style.display = 'none';
+    const prev = document.getElementById('img-preview');
+    prev.src = c.image; prev.style.display = 'block';
+  } else if(c.driveFileId){
+    document.getElementById('upload-label').innerHTML = '<div style="font-size:13px;color:var(--text2)">📎 Bill uploaded to Drive (loading…)</div>';
+  }
+  document.getElementById('form-title').textContent = 'Edit Claim';
+  showPage('add');
+}
+
+async function deleteClaim(id){
+  if(!confirm('Delete this claim?')) return;
+  const c = claims.find(x=>x.id===id);
+  showSyncBar('Deleting…');
+  try {
+    await deleteClaimFromSheet(id, c?.driveFileId);
+    claims = claims.filter(x=>x.id!==id);
+    showSyncBar('Deleted ✓', 'success');
+    hideSyncBar();
+    renderAllClaims(); renderDashboard();
+  } catch(e){
+    showSyncBar('Delete failed: ' + e.message, 'error');
+    alert('Error deleting: ' + e.message);
+  }
+}
+
+async function confirmDeleteData(){
+  if(!confirm('This will permanently delete ALL your claims from Google Sheets and Drive. Are you sure?')) return;
+  showSyncBar('Deleting all data…');
+  try {
+    // Clear Claims sheet (keep header)
+    const res = await sheetsRequest('GET', `/values/${SHEET_CLAIMS}!A:A`);
+    const rows = res.values || [];
+    if(rows.length > 1){
+      const meta = await sheetsRequest('GET', '?fields=sheets.properties');
+      const sheet = (meta.sheets||[]).find(s=>s.properties.title===SHEET_CLAIMS);
+      if(sheet){
+        await sheetsRequest('POST', ':batchUpdate', {
+          requests: [{deleteDimension:{range:{sheetId:sheet.properties.sheetId,dimension:'ROWS',startIndex:1,endIndex:rows.length}}}]
+        });
+      }
+    }
+    claims = [];
+    showSyncBar('All data deleted ✓', 'success');
+    hideSyncBar();
+    renderAllClaims(); renderDashboard();
+  } catch(e){
+    showSyncBar('Error: ' + e.message, 'error');
+  }
+}
+
+// ===================== RENDER =====================
+function fmt(n){
+  const sym = CURRENCY_SYMBOLS[settings.currency]||settings.currency+' ';
+  return sym+Number(n||0).toLocaleString(settings.lang,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function populateMonthSelector(){
+  const sel = document.getElementById('dash-month');
+  sel.innerHTML = '';
+  const now = new Date();
+  for(let i=0;i<12;i++){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    sel.innerHTML += `<option value="${val}">${MONTHS[d.getMonth()]} ${d.getFullYear()}</option>`;
+  }
+}
+
+function renderDashboard(){
+  const selVal = document.getElementById('dash-month').value;
+  const filtered = claims.filter(c=>c.date&&c.date.startsWith(selVal));
+  const total = filtered.reduce((s,c)=>s+Number(c.cost||0), 0);
+  const [yr,mn] = selVal.split('-');
+  const monthName = `${MONTHS[parseInt(mn)-1]} ${yr}`;
+  document.getElementById('stat-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Claims</div><div class="stat-value">${filtered.length}</div><div class="stat-sub">${monthName}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Cost</div><div class="stat-value">${fmt(total)}</div><div class="stat-sub">${monthName}</div></div>
+    <div class="stat-card"><div class="stat-label">Avg per Claim</div><div class="stat-value">${filtered.length?fmt(total/filtered.length):fmt(0)}</div><div class="stat-sub">Average</div></div>
+    <div class="stat-card"><div class="stat-label">With Bill</div><div class="stat-value">${filtered.filter(c=>c.driveFileId).length}</div><div class="stat-sub">of ${filtered.length}</div></div>
+  `;
+  if(!filtered.length){
+    document.getElementById('dash-table-wrap').innerHTML = `<div class="no-data"><div class="no-data-icon">📋</div>No claims for ${monthName}</div>`;
+    return;
+  }
+  let rows = filtered.map(c=>`
+    <tr>
+      <td>${c.date}</td><td>${esc(c.ref)}</td><td>${esc(c.name)}</td>
+      <td style="text-align:right">${fmt(c.cost)}</td>
+      <td>${c.driveFileId?`<span class="badge badge-img">✓ Bill</span>`:`<span class="badge badge-no-img">No bill</span>`}</td>
+    </tr>`).join('');
+  rows += `<tr class="total-row"><td colspan="3">Total</td><td style="text-align:right">${fmt(total)}</td><td></td></tr>`;
+  document.getElementById('dash-table-wrap').innerHTML = `<table><thead><tr><th>Date</th><th>Reference</th><th>Name</th><th style="text-align:right">Cost</th><th>Bill</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderAllClaims(){
+  const q = (document.getElementById('search-input').value||'').toLowerCase();
+  const list = claims.filter(c=>!q||(c.ref||'').toLowerCase().includes(q)||(c.name||'').toLowerCase().includes(q)||(c.date||'').includes(q));
+  if(!list.length){
+    document.getElementById('all-claims-table').innerHTML = `<div class="no-data"><div class="no-data-icon">📋</div>No claims found</div>`;
+    return;
+  }
+  const rows = list.map(c=>`
+    <tr>
+      <td>${c.date}</td><td>${esc(c.ref)}</td><td>${esc(c.name)}</td>
+      <td style="text-align:right">${fmt(c.cost)}</td>
+      <td>${c.driveFileId
+        ? `<button class="btn btn-sm" onclick="viewBill('${c.id}')">📎 View</button>`
+        : '—'}</td>
+      <td>
+        <button class="btn btn-sm" onclick="editClaim('${c.id}')">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteClaim('${c.id}')">Delete</button>
+      </td>
+    </tr>`).join('');
+  document.getElementById('all-claims-table').innerHTML = `<table><thead><tr><th>Date</th><th>Reference</th><th>Name</th><th style="text-align:right">Cost</th><th>Bill</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function viewBill(id){
+  const c = claims.find(x=>x.id===id);
+  if(!c || !c.driveFileId){ alert('No bill image available.'); return; }
+  if(!c.image){
+    showSyncBar('Loading image from Drive…');
+    c.image = await getImageFromDrive(c.driveFileId);
+    hideSyncBar();
+  }
+  document.getElementById('modal-img').src = c.image;
+  document.getElementById('img-modal').classList.add('open');
+}
+
+// ===================== PDF =====================
+function downloadPDF(){
+  const selVal = document.getElementById('dash-month').value;
+  const filtered = claims.filter(c=>c.date&&c.date.startsWith(selVal));
+  const [yr,mn] = selVal.split('-');
+  const monthName = `${MONTHS[parseInt(mn)-1]} ${yr}`;
+  const total = filtered.reduce((s,c)=>s+Number(c.cost||0),0);
+  const sym = CURRENCY_SYMBOLS[settings.currency]||settings.currency+' ';
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(18); doc.setFont(undefined,'bold');
+  doc.text('Claims Register Report',14,20);
+  doc.setFontSize(11); doc.setFont(undefined,'normal'); doc.setTextColor(100);
+  doc.text(`Period: ${monthName}`,14,30);
+  doc.text(`Generated: ${new Date().toLocaleDateString(settings.lang)}`,14,37);
+  doc.text(`User: ${currentUser.name} (${currentUser.email})`,14,44);
+  doc.text(`Currency: ${settings.currency}`,14,51);
+  doc.setDrawColor(200); doc.line(14,55,196,55);
+  doc.setFontSize(10); doc.setTextColor(60);
+  doc.text(`Total Claims: ${filtered.length}`,14,63);
+  doc.text(`Total Cost: ${sym}${total.toLocaleString(settings.lang,{minimumFractionDigits:2,maximumFractionDigits:2})}`,80,63);
+  if(filtered.length) doc.text(`Average: ${sym}${(total/filtered.length).toLocaleString(settings.lang,{minimumFractionDigits:2,maximumFractionDigits:2})}`,150,63);
+  const tableData = filtered.map(c=>[c.date,c.ref,c.name,sym+Number(c.cost).toLocaleString(settings.lang,{minimumFractionDigits:2}),c.driveFileId?'Yes':'No']);
+  tableData.push(['','','Total',sym+total.toLocaleString(settings.lang,{minimumFractionDigits:2,maximumFractionDigits:2}),'']);
+  doc.autoTable({
+    startY:70, head:[['Date','Reference','Name','Cost','Bill']], body:tableData,
+    styles:{fontSize:9,cellPadding:4},
+    headStyles:{fillColor:[29,158,117],textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,252,249]},
+    columnStyles:{3:{halign:'right'},4:{halign:'center'}}
+  });
+  doc.save(`claims_${selVal}_${currentUser.email.split('@')[0]}.pdf`);
+}
+
+// ===================== MODAL =====================
+function closeModal(){ document.getElementById('img-modal').classList.remove('open'); }
+
+// ===================== NAVIGATION =====================
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const tabs = ['dashboard','claims','add','settings'];
+  const idx = tabs.indexOf(name);
+  document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+  if(name==='claims') renderAllClaims();
+  if(name==='dashboard') renderDashboard();
+  if(name==='add' && !editingId) clearForm();
+}
+
+// ===================== UTIL =====================
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ===================== START =====================
+loadConfig();
+if(CONFIG){
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  // Scripts may not have loaded yet — initGoogleAuth called from gapiLoaded + GIS
+  const gisInterval = setInterval(()=>{
+    if(typeof google !== 'undefined' && google.accounts){ clearInterval(gisInterval); initGIS(); }
+  }, 200);
+} else {
+  document.getElementById('setup-screen').style.display = 'flex';
+}
+</script>
+</body>
+</html>
