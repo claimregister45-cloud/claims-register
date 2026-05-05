@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claims Register</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f0ede8;--surface:#faf9f6;--surface2:#ece9e3;--surface3:#e2dfd8;
+  --border:#d8d4cc;--border2:#c8c4bb;
+  --text:#1c1a16;--text2:#6b6760;--text3:#9c9890;
+  --accent:#2d6a4f;--accent-light:#52b788;--accent-bg:#d8f3dc;--accent-text:#1b4332;
+  --danger:#c1121f;--danger-bg:#ffe0e0;--danger-text:#6b0000;
+  --warn:#e07a00;--warn-bg:#fff0d0;--warn-text:#5c3300;
+  --info:#1a5fa8;--info-bg:#ddeeff;--info-text:#0a2e55;
+  --radius:12px;--radius-sm:8px;--radius-xs:5px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.06);
+  font-family:'DM Sans',system-ui,sans-serif;
+}
+body{background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+/* ── SETUP SCREEN ── */
+#setup-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;background:var(--bg)}
+.setup-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2.5rem;width:100%;max-width:500px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:2rem}
+.brand-icon{width:42px;height:42px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-1px}
+.brand-name{font-size:19px;font-weight:600;color:var(--text)}
+.brand-sub{font-size:12px;color:var(--text3);margin-top:1px}
+.setup-desc{font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:1.5rem;padding:1rem;background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border)}
+.label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;letter-spacing:.5px;text-transform:uppercase}
+.input{width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border .15s;font-family:inherit;margin-bottom:1rem}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,106,79,.1)}
+code{background:var(--surface2);border:1px solid var(--border);padding:2px 7px;border-radius:4px;font-size:11px;font-family:'DM Mono',monospace;color:var(--accent-text);word-break:break-all}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 18px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;transition:all .15s;font-weight:500;font-family:inherit;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--surface2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover:not(:disabled){background:var(--accent-text);border-color:var(--accent-text)}
+.btn-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+.btn-full{width:100%}
+.btn-sm{padding:5px 11px;font-size:12px}
+
+/* ── ALERTS ── */
+.alert{padding:10px 14px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:1rem;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.alert-danger{background:var(--danger-bg);color:var(--danger-text);border:1px solid rgba(193,18,31,.2)}
+.alert-success{background:var(--accent-bg);color:var(--accent-text);border:1px solid rgba(82,183,136,.3)}
+.alert-info{background:var(--info-bg);color:var(--info-text);border:1px solid rgba(26,95,168,.2)}
+
+/* ── AUTH SCREEN ── */
+#auth-screen{display:none;align-items:center;justify-content:center;min-height:100vh;padding:2rem;background:var(--bg)}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2.5rem;width:100%;max-width:400px;box-shadow:var(--shadow)}
+.auth-tabs{display:flex;background:var(--surface2);border-radius:var(--radius-sm);padding:3px;margin-bottom:1.5rem;gap:3px}
+.auth-tab{flex:1;padding:7px;background:none;border:none;cursor:pointer;font-size:13px;color:var(--text2);border-radius:6px;transition:all .15s;font-weight:500;font-family:inherit}
+.auth-tab.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;letter-spacing:.5px;text-transform:uppercase}
+.form-group input{width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border .15s;font-family:inherit}
+.form-group input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,106,79,.1)}
+
+/* ── APP SHELL ── */
+#app{display:none;flex-direction:column;min-height:100vh}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;gap:12px;height:54px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-sm)}
+.topbar-brand{display:flex;align-items:center;gap:9px}
+.topbar-icon{width:30px;height:30px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:-1px}
+.topbar-name{font-size:15px;font-weight:600;color:var(--text)}
+.topbar-spacer{flex:1}
+.topbar-user{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--accent-bg);color:var(--accent-text);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:1.5px solid var(--accent-light)}
+
+/* ── SYNC BAR ── */
+.sync-bar{display:none;align-items:center;gap:8px;padding:7px 1.5rem;font-size:12px;font-weight:500}
+.sync-bar.syncing{background:var(--info-bg);color:var(--info-text);border-bottom:1px solid rgba(26,95,168,.15)}
+.sync-bar.success{background:var(--accent-bg);color:var(--accent-text);border-bottom:1px solid rgba(82,183,136,.2)}
+.sync-bar.error{background:var(--danger-bg);color:var(--danger-text);border-bottom:1px solid rgba(193,18,31,.2)}
+.spin{width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── NAV ── */
+.nav-tabs{display:flex;background:var(--surface2);border-bottom:1px solid var(--border);padding:0 1.5rem;overflow-x:auto;gap:0}
+.nav-tab{padding:10px 18px;border:none;background:none;color:var(--text2);font-size:13px;cursor:pointer;border-bottom:2.5px solid transparent;transition:all .15s;font-weight:500;font-family:inherit;white-space:nowrap;margin-bottom:-1px}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.nav-tab:hover:not(.active){color:var(--text)}
+
+/* ── PAGES ── */
+.page{display:none;padding:1.5rem;flex:1}
+.page.active{display:block}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem}
+.section-title{font-size:16px;font-weight:600;color:var(--text)}
+
+/* ── STATS ── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.5rem}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem;box-shadow:var(--shadow-sm)}
+.stat-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px}
+.stat-value{font-size:22px;font-weight:600;color:var(--text);line-height:1}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* ── TABLE ── */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;box-shadow:var(--shadow-sm)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:10px 14px;text-align:left;font-weight:600;color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.7px;border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.total-row td{font-weight:600;background:var(--accent-bg);color:var(--accent-text)}
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-yes{background:var(--accent-bg);color:var(--accent-text)}
+.badge-no{background:var(--warn-bg);color:var(--warn-text)}
+.no-data{text-align:center;padding:3.5rem 2rem;color:var(--text3)}
+.no-data-icon{font-size:2.5rem;margin-bottom:.75rem;opacity:.6}
+.img-thumb{width:34px;height:34px;border-radius:5px;object-fit:cover;border:1px solid var(--border);cursor:pointer;transition:transform .15s}
+.img-thumb:hover{transform:scale(1.1)}
+
+/* ── FORM ── */
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;max-width:640px;box-shadow:var(--shadow-sm)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.form-footer{display:flex;align-items:center;gap:10px;margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border);flex-wrap:wrap}
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius-sm);padding:1.5rem;text-align:center;cursor:pointer;transition:all .15s;position:relative}
+.upload-zone:hover,.upload-zone.has-img{border-color:var(--accent);background:var(--accent-bg)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.img-preview{max-width:100%;max-height:160px;border-radius:var(--radius-sm);margin:8px auto 0;display:block}
+.required-notice{font-size:11px;color:var(--danger);display:flex;align-items:center;gap:4px;margin-top:4px}
+.autosave-status{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:5px}
+.month-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.month-sel select{padding:7px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;font-family:inherit}
+.search-input{padding:7px 12px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;outline:none;width:200px;font-family:inherit;background:var(--surface);transition:border .15s}
+.search-input:focus{border-color:var(--accent)}
+
+/* ── SETTINGS ── */
+.settings-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;max-width:540px;margin-bottom:1rem;box-shadow:var(--shadow-sm)}
+.settings-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem 0;border-bottom:1px solid var(--border);gap:1rem}
+.settings-row:last-child{border-bottom:none}
+.settings-row label{font-size:13px;color:var(--text);font-weight:500;flex-shrink:0}
+.settings-row select{padding:6px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);font-size:13px;color:var(--text);background:var(--surface);outline:none;min-width:180px;font-family:inherit}
+.settings-info{font-size:13px;color:var(--text2)}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;padding:1rem}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:1.5rem;max-width:500px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.modal-title{font-size:15px;font-weight:600}
+.close-btn{background:none;border:none;cursor:pointer;font-size:20px;color:var(--text2);padding:0 4px;line-height:1}
+.modal img{max-width:100%;border-radius:var(--radius-sm)}
+
+/* ── SETUP MODAL ── */
+#script-setup{display:none;align-items:center;justify-content:center;min-height:100vh;padding:2rem;background:var(--bg)}
+.step-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1.1rem;margin-bottom:.75rem}
+.step-num{width:22px;height:22px;background:var(--accent);color:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-right:8px;vertical-align:middle}
+.step-title{font-size:13px;font-weight:600;display:inline;vertical-align:middle}
+.step-body{margin-top:.75rem;font-size:12px;color:var(--text2);line-height:1.7}
+</style>
+</head>
+<body>
+
+<!-- ═══ STEP 1: Script URL Setup ═══ -->
+<div id="script-setup" style="display:flex">
+  <div class="setup-card">
+    <div class="brand">
+      <div class="brand-icon">CR</div>
+      <div>
+        <div class="brand-name">Claims Register</div>
+        <div class="brand-sub">Google Sheets Backend Setup</div>
+      </div>
+    </div>
+
+    <div class="setup-desc">
+      This app stores all data (users, claims, settings) in <strong>your Google Sheet</strong>. 
+      Complete the one-time setup below — then anyone can log in from any device with just email &amp; password.
+    </div>
+
+    <div class="step-box">
+      <span class="step-num">1</span><span class="step-title">Open your Google Sheet</span>
+      <div class="step-body">
+        Go to your Google Sheet → click <strong>Extensions</strong> → <strong>Apps Script</strong>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <span class="step-num">2</span><span class="step-title">Paste the Script</span>
+      <div class="step-body">
+        Delete all existing code in the editor. Paste the entire contents of 
+        <code>PASTE_THIS_IN_APPS_SCRIPT.gs</code> that was provided alongside this file. Click <strong>Save</strong> (💾).
+      </div>
+    </div>
+
+    <div class="step-box">
+      <span class="step-num">3</span><span class="step-title">Deploy as Web App</span>
+      <div class="step-body">
+        Click <strong>Deploy</strong> → <strong>New deployment</strong> →<br>
+        • Type: <strong>Web app</strong><br>
+        • Execute as: <strong>Me</strong><br>
+        • Who has access: <strong>Anyone</strong><br>
+        Click <strong>Deploy</strong> → Authorise → Copy the <strong>Web app URL</strong>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <span class="step-num">4</span><span class="step-title">Paste the Web App URL below</span>
+      <div id="setup-alert"></div>
+      <input class="input" type="text" id="script-url" placeholder="https://script.google.com/macros/s/…/exec" style="margin-top:.75rem">
+      <button class="btn btn-primary btn-full" onclick="saveScriptUrl()">✓ Save &amp; Continue</button>
+      <p style="font-size:11px;color:var(--text3);margin-top:.5rem">Saved in your browser only. Never shared with anyone.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ AUTH SCREEN ═══ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="brand" style="justify-content:center;margin-bottom:1.5rem">
+      <div class="brand-icon">CR</div>
+      <div>
+        <div class="brand-name">Claims Register</div>
+        <div class="brand-sub">Sign in to sync your data</div>
+      </div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchTab('register')">Register</button>
+    </div>
+    <div id="auth-alert"></div>
+
+    <!-- LOGIN -->
+    <div id="login-form">
+      <div class="form-group"><label>Email</label><input type="email" id="l-email" placeholder="you@example.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="l-pwd" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <button class="btn btn-primary btn-full" id="login-btn" onclick="doLogin()">Sign In</button>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="register-form" style="display:none">
+      <div class="form-group"><label>Full Name</label><input type="text" id="r-name" placeholder="Ramesh Kumar"></div>
+      <div class="form-group"><label>Email</label><input type="email" id="r-email" placeholder="you@example.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="r-pwd" placeholder="Min 6 characters"></div>
+      <button class="btn btn-primary btn-full" id="reg-btn" onclick="doRegister()">Create Account</button>
+    </div>
+    <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:1rem">
+      <a href="#" onclick="resetSetup()" style="color:var(--text3)">Change script URL</a>
+    </p>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div id="app">
+  <div class="sync-bar" id="sync-bar">
+    <div class="spin" id="sync-spin"></div>
+    <span id="sync-msg">Syncing…</span>
+    <span style="margin-left:auto;cursor:pointer;font-size:11px;opacity:.7" onclick="hideSyncBar()">✕</span>
+  </div>
+
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-icon">CR</div>
+      <div class="topbar-name">Claims Register</div>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-user">
+      <div class="avatar" id="user-avatar">?</div>
+      <span id="user-name-display" style="font-weight:500"></span>
+      <button class="btn btn-sm" onclick="doLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('claims')">All Claims</button>
+    <button class="nav-tab" onclick="showPage('add')">+ Add Claim</button>
+    <button class="nav-tab" onclick="showPage('settings')">Settings</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="month-sel" style="margin-bottom:1.25rem">
+      <select id="dash-month" onchange="renderDashboard()"></select>
+      <button class="btn btn-primary" onclick="downloadPDF()">↓ PDF Report</button>
+      <button class="btn" onclick="loadClaims()">↻ Refresh</button>
+    </div>
+    <div class="stat-grid" id="stat-grid"></div>
+    <div class="section-title" style="margin-bottom:.75rem">Claims this month</div>
+    <div class="table-wrap" id="dash-table"></div>
+  </div>
+
+  <!-- ALL CLAIMS -->
+  <div class="page" id="page-claims">
+    <div class="page-header">
+      <div class="section-title">All Claims</div>
+      <input class="search-input" type="text" placeholder="Search…" id="search-input" oninput="renderAllClaims()">
+    </div>
+    <div class="table-wrap" id="all-claims-table"></div>
+  </div>
+
+  <!-- ADD CLAIM -->
+  <div class="page" id="page-add">
+    <div class="form-card">
+      <div class="section-title" id="form-title" style="margin-bottom:1.25rem">New Claim</div>
+      <div id="form-alert"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Date *</label><input class="input" style="margin:0" type="date" id="f-date"></div>
+        <div class="form-group"><label>Reference *</label><input class="input" style="margin:0" type="text" id="f-ref" placeholder="INV-001"></div>
+      </div>
+      <div class="form-group"><label>Name / Description *</label><input class="input" style="margin:0" type="text" id="f-name" placeholder="Vendor or description"></div>
+      <div class="form-group"><label>Cost *</label><input class="input" style="margin:0" type="number" id="f-cost" placeholder="0.00" min="0" step="0.01"></div>
+      <div class="form-group">
+        <label>Bill Image *</label>
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="f-img" accept="image/*" onchange="handleImg(this)">
+          <div id="upload-label">
+            <div style="font-size:2rem;margin-bottom:6px">📷</div>
+            <div style="font-size:13px;color:var(--text2)">Click or drag image here</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px">JPG, PNG, WEBP — required</div>
+          </div>
+          <img id="img-preview" class="img-preview" style="display:none" alt="">
+        </div>
+        <div class="required-notice" id="img-required" style="display:none">● Bill image is required</div>
+      </div>
+      <div class="form-footer">
+        <button class="btn btn-primary" id="save-btn" onclick="saveClaim()">Save Claim</button>
+        <button class="btn" onclick="clearForm()">Clear</button>
+        <div class="autosave-status" id="autosave-status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="page" id="page-settings">
+    <div class="settings-card">
+      <div class="settings-title">Preferences</div>
+      <div class="settings-row">
+        <label>Currency</label>
+        <select id="set-currency" onchange="saveSettings()">
+          <option value="INR">₹ INR — Indian Rupee</option>
+          <option value="USD">$ USD — US Dollar</option>
+          <option value="EUR">€ EUR — Euro</option>
+          <option value="GBP">£ GBP — British Pound</option>
+          <option value="AED">AED — UAE Dirham</option>
+          <option value="SGD">S$ SGD — Singapore Dollar</option>
+          <option value="JPY">¥ JPY — Japanese Yen</option>
+          <option value="AUD">A$ AUD — Australian Dollar</option>
+          <option value="CAD">C$ CAD — Canadian Dollar</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label>Language / Region</label>
+        <select id="set-lang" onchange="saveSettings()">
+          <option value="en-IN">English (India)</option>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="ta-IN">Tamil (India)</option>
+          <option value="hi-IN">Hindi (India)</option>
+          <option value="te-IN">Telugu (India)</option>
+          <option value="kn-IN">Kannada (India)</option>
+          <option value="ml-IN">Malayalam (India)</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-card">
+      <div class="settings-title">Account</div>
+      <div class="settings-row">
+        <label>Signed in as</label>
+        <span class="settings-info" id="settings-user-info"></span>
+      </div>
+      <div class="settings-row">
+        <label>Delete all my claims</label>
+        <button class="btn btn-sm btn-danger" onclick="confirmDeleteAll()">Delete data</button>
+      </div>
+      <div class="settings-row">
+        <label>Change script URL</label>
+        <button class="btn btn-sm" onclick="resetSetup()">Reset setup</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMAGE MODAL -->
+<div class="modal-overlay" id="img-modal" onclick="closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title">Bill Image</span>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <img id="modal-img" src="" alt="Bill">
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+const SCRIPT_KEY = 'cr_script_url';
+const SESSION_KEY = 'cr_session_v3';
+let SCRIPT_URL = '';
+let currentUser = null;   // {email, name}
+let claims = [];
+let settings = {currency:'INR', lang:'en-IN'};
+let editingId = null;
+let imageData = null;
+
+const CURRENCY_SYMBOLS = {INR:'₹',USD:'$',EUR:'€',GBP:'£',AED:'AED ',SGD:'S$',JPY:'¥',AUD:'A$',CAD:'C$'};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// ══════════════════════════════════════════════════
+//  SETUP
+// ══════════════════════════════════════════════════
+function init(){
+  SCRIPT_URL = localStorage.getItem(SCRIPT_KEY)||'';
+  if(!SCRIPT_URL){
+    show('script-setup'); return;
+  }
+  const saved = sessionStorage.getItem(SESSION_KEY);
+  if(saved){ currentUser = JSON.parse(saved); startApp(); return; }
+  show('auth-screen');
+}
+function saveScriptUrl(){
+  const url = document.getElementById('script-url').value.trim();
+  if(!url || !url.startsWith('https://script.google.com')){
+    document.getElementById('setup-alert').innerHTML = alert_html('danger','Please paste a valid Apps Script Web App URL.');
+    return;
+  }
+  localStorage.setItem(SCRIPT_KEY, url);
+  SCRIPT_URL = url;
+  hide('script-setup');
+  show('auth-screen');
+}
+function resetSetup(){
+  localStorage.removeItem(SCRIPT_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
+// ══════════════════════════════════════════════════
+//  API
+// ══════════════════════════════════════════════════
+async function api(body){
+  const res = await fetch(SCRIPT_URL, {
+    method:'POST',
+    body: JSON.stringify(body)
+  });
+  if(!res.ok) throw new Error('Network error: ' + res.status);
+  return res.json();
+}
+
+// ══════════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════════
+function switchTab(tab){
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active', i===(tab==='login'?0:1)));
+  document.getElementById('login-form').style.display = tab==='login'?'block':'none';
+  document.getElementById('register-form').style.display = tab==='register'?'block':'none';
+  document.getElementById('auth-alert').innerHTML='';
+}
+async function doLogin(){
+  const email = document.getElementById('l-email').value.trim();
+  const pwd   = document.getElementById('l-pwd').value;
+  if(!email||!pwd){ authAlert('danger','Please fill all fields.'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled=true; btn.textContent='Signing in…';
+  try {
+    const res = await api({action:'login', email, password:pwd});
+    if(res.ok){
+      currentUser = res.user;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      startApp();
+    } else { authAlert('danger', res.error||'Login failed'); }
+  } catch(e){ authAlert('danger','Connection error. Check your script URL.'); }
+  btn.disabled=false; btn.textContent='Sign In';
+}
+async function doRegister(){
+  const name  = document.getElementById('r-name').value.trim();
+  const email = document.getElementById('r-email').value.trim();
+  const pwd   = document.getElementById('r-pwd').value;
+  if(!name||!email||!pwd){ authAlert('danger','Please fill all fields.'); return; }
+  if(pwd.length<6){ authAlert('danger','Password must be at least 6 characters.'); return; }
+  const btn = document.getElementById('reg-btn');
+  btn.disabled=true; btn.textContent='Creating…';
+  try {
+    const res = await api({action:'register', name, email, password:pwd});
+    if(res.ok){
+      authAlert('success','Account created! Please sign in.');
+      switchTab('login');
+      document.getElementById('l-email').value = email;
+    } else { authAlert('danger', res.error||'Registration failed'); }
+  } catch(e){ authAlert('danger','Connection error. Check your script URL.'); }
+  btn.disabled=false; btn.textContent='Create Account';
+}
+function doLogout(){
+  sessionStorage.removeItem(SESSION_KEY);
+  currentUser=null; claims=[]; editingId=null; imageData=null;
+  hide('app'); show('auth-screen');
+}
+function authAlert(type, msg){
+  document.getElementById('auth-alert').innerHTML = alert_html(type, msg);
+}
+
+// ══════════════════════════════════════════════════
+//  APP INIT
+// ══════════════════════════════════════════════════
+async function startApp(){
+  hide('auth-screen'); hide('script-setup');
+  document.getElementById('app').style.display='flex';
+  document.getElementById('app').style.flexDirection='column';
+
+  const initials = (currentUser.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('user-avatar').textContent = initials;
+  document.getElementById('user-name-display').textContent = currentUser.name;
+  document.getElementById('settings-user-info').textContent = currentUser.email;
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  populateMonths();
+
+  showSync('Loading your data…','syncing');
+  try {
+    await loadSettingsFromServer();
+    await loadClaims();
+    hideSyncBar();
+  } catch(e){ showSync('Error loading data: '+e.message,'error'); }
+}
+
+// ══════════════════════════════════════════════════
+//  SYNC BAR
+// ══════════════════════════════════════════════════
+function showSync(msg, type='syncing'){
+  const bar = document.getElementById('sync-bar');
+  bar.className = 'sync-bar '+type;
+  bar.style.display='flex';
+  document.getElementById('sync-msg').textContent = msg;
+  document.getElementById('sync-spin').style.display = type==='syncing'?'':'none';
+}
+function hideSyncBar(delay=2000){
+  setTimeout(()=>{ document.getElementById('sync-bar').style.display='none'; }, delay);
+}
+
+// ══════════════════════════════════════════════════
+//  CLAIMS
+// ══════════════════════════════════════════════════
+async function loadClaims(){
+  showSync('Syncing claims…','syncing');
+  try {
+    const res = await api({action:'getClaims', email:currentUser.email});
+    if(res.ok){ claims = res.claims||[]; }
+    showSync('Synced ✓','success'); hideSyncBar();
+    renderDashboard(); renderAllClaims();
+  } catch(e){ showSync('Sync failed: '+e.message,'error'); }
+}
+
+async function saveClaim(){
+  const date = document.getElementById('f-date').value;
+  const ref  = document.getElementById('f-ref').value.trim();
+  const name = document.getElementById('f-name').value.trim();
+  const cost = document.getElementById('f-cost').value;
+  if(!date||!ref||!name||!cost){ alert('Please fill all required fields.'); return; }
+  if(!imageData && !editingId){ document.getElementById('img-required').style.display='flex'; alert('Bill image is required.'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.disabled=true; btn.textContent='Saving…';
+  showSync('Saving to Google Sheet…','syncing');
+
+  try {
+    const id = editingId || Date.now().toString();
+    const payload = {email:currentUser.email, id, date, ref, name, cost:parseFloat(cost), image: imageData||undefined};
+
+    if(editingId){
+      const existing = claims.find(c=>c.id===editingId);
+      if(!imageData && existing) payload.image = existing.image;
+      const res = await api({action:'updateClaim', ...payload});
+      if(res.ok){
+        const idx = claims.findIndex(c=>c.id===editingId);
+        if(idx>-1) claims[idx] = {...claims[idx], date, ref, name, cost:parseFloat(cost), image: payload.image};
+      } else throw new Error(res.error);
+    } else {
+      const res = await api({action:'addClaim', ...payload});
+      if(res.ok){ claims.push({id, date, ref, name, cost:parseFloat(cost), image: imageData||''}); }
+      else throw new Error(res.error);
+    }
+
+    showSync('Saved ✓','success'); hideSyncBar();
+    clearForm(); showPage('claims'); renderAllClaims(); renderDashboard();
+  } catch(e){
+    showSync('Error: '+e.message,'error');
+    alert('Save failed: '+e.message);
+  }
+  btn.disabled=false; btn.textContent='Save Claim';
+}
+
+function editClaim(id){
+  const c = claims.find(x=>x.id===id); if(!c) return;
+  editingId=id; imageData=c.image||null;
+  document.getElementById('f-date').value=c.date;
+  document.getElementById('f-ref').value=c.ref;
+  document.getElementById('f-name').value=c.name;
+  document.getElementById('f-cost').value=c.cost;
+  if(c.image){
+    document.getElementById('upload-zone').classList.add('has-img');
+    document.getElementById('upload-label').style.display='none';
+    const p=document.getElementById('img-preview'); p.src=c.image; p.style.display='block';
+  }
+  document.getElementById('form-title').textContent='Edit Claim';
+  showPage('add');
+}
+
+async function deleteClaim(id){
+  if(!confirm('Delete this claim?')) return;
+  showSync('Deleting…','syncing');
+  try {
+    const res = await api({action:'deleteClaim', email:currentUser.email, id});
+    if(res.ok){ claims=claims.filter(c=>c.id!==id); showSync('Deleted ✓','success'); hideSyncBar(); renderAllClaims(); renderDashboard(); }
+    else throw new Error(res.error);
+  } catch(e){ showSync('Error: '+e.message,'error'); }
+}
+
+async function confirmDeleteAll(){
+  if(!confirm('Delete ALL your claims permanently?')) return;
+  showSync('Deleting all…','syncing');
+  try {
+    for(const c of [...claims]){
+      await api({action:'deleteClaim', email:currentUser.email, id:c.id});
+    }
+    claims=[]; showSync('All deleted ✓','success'); hideSyncBar(); renderAllClaims(); renderDashboard();
+  } catch(e){ showSync('Error: '+e.message,'error'); }
+}
+
+// ══════════════════════════════════════════════════
+//  SETTINGS
+// ══════════════════════════════════════════════════
+async function loadSettingsFromServer(){
+  try {
+    const res = await api({action:'getSettings', email:currentUser.email});
+    if(res.ok){ settings={currency:res.currency||'INR', lang:res.lang||'en-IN'}; }
+  } catch(e){ console.warn('Settings load failed',e); }
+  document.getElementById('set-currency').value=settings.currency;
+  document.getElementById('set-lang').value=settings.lang;
+}
+async function saveSettings(){
+  settings={currency:document.getElementById('set-currency').value, lang:document.getElementById('set-lang').value};
+  try { await api({action:'saveSettings', email:currentUser.email, ...settings}); } catch(e){ console.warn(e); }
+  renderDashboard(); renderAllClaims();
+}
+
+// ══════════════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════════════
+function fmt(n){
+  const sym=CURRENCY_SYMBOLS[settings.currency]||settings.currency+' ';
+  return sym+Number(n||0).toLocaleString(settings.lang,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function populateMonths(){
+  const sel=document.getElementById('dash-month'); sel.innerHTML='';
+  const now=new Date();
+  for(let i=0;i<12;i++){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const val=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    sel.innerHTML+=`<option value="${val}">${MONTHS[d.getMonth()]} ${d.getFullYear()}</option>`;
+  }
+}
+function renderDashboard(){
+  const sel=document.getElementById('dash-month').value;
+  const filtered=claims.filter(c=>c.date&&c.date.startsWith(sel));
+  const total=filtered.reduce((s,c)=>s+Number(c.cost||0),0);
+  const [yr,mn]=sel.split('-');
+  const mname=`${MONTHS[parseInt(mn)-1]} ${yr}`;
+  document.getElementById('stat-grid').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Total Claims</div><div class="stat-value">${filtered.length}</div><div class="stat-sub">${mname}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Cost</div><div class="stat-value">${fmt(total)}</div><div class="stat-sub">${mname}</div></div>
+    <div class="stat-card"><div class="stat-label">Average</div><div class="stat-value">${filtered.length?fmt(total/filtered.length):fmt(0)}</div><div class="stat-sub">per claim</div></div>
+    <div class="stat-card"><div class="stat-label">With Bill</div><div class="stat-value">${filtered.filter(c=>c.image).length}</div><div class="stat-sub">of ${filtered.length}</div></div>`;
+  if(!filtered.length){ document.getElementById('dash-table').innerHTML=`<div class="no-data"><div class="no-data-icon">📋</div>No claims for ${mname}</div>`; return; }
+  let rows=filtered.map(c=>`<tr><td>${c.date}</td><td>${esc(c.ref)}</td><td>${esc(c.name)}</td><td style="text-align:right">${fmt(c.cost)}</td><td>${c.image?`<span class="badge badge-yes">✓ Bill</span>`:`<span class="badge badge-no">No bill</span>`}</td></tr>`).join('');
+  rows+=`<tr class="total-row"><td colspan="3">Total</td><td style="text-align:right">${fmt(total)}</td><td></td></tr>`;
+  document.getElementById('dash-table').innerHTML=`<table><thead><tr><th>Date</th><th>Reference</th><th>Name</th><th style="text-align:right">Cost</th><th>Bill</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function renderAllClaims(){
+  const q=(document.getElementById('search-input').value||'').toLowerCase();
+  const list=claims.filter(c=>!q||(c.ref||'').toLowerCase().includes(q)||(c.name||'').toLowerCase().includes(q)||(c.date||'').includes(q));
+  if(!list.length){ document.getElementById('all-claims-table').innerHTML=`<div class="no-data"><div class="no-data-icon">📋</div>No claims found</div>`; return; }
+  const rows=list.map(c=>`<tr>
+    <td>${c.date}</td><td>${esc(c.ref)}</td><td>${esc(c.name)}</td>
+    <td style="text-align:right">${fmt(c.cost)}</td>
+    <td>${c.image?`<img class="img-thumb" src="${c.image}" onclick="viewBill('${c.id}')" title="View">`:'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-sm" onclick="editClaim('${c.id}')">Edit</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteClaim('${c.id}')">Delete</button>
+    </td></tr>`).join('');
+  document.getElementById('all-claims-table').innerHTML=`<table><thead><tr><th>Date</th><th>Ref</th><th>Name</th><th style="text-align:right">Cost</th><th>Bill</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ══════════════════════════════════════════════════
+//  FORM
+// ══════════════════════════════════════════════════
+function handleImg(input){
+  const file=input.files[0]; if(!file) return;
+  // Compress image before storing
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      const MAX=800;
+      let w=img.width,h=img.height;
+      if(w>MAX){h=Math.round(h*MAX/w);w=MAX;}
+      if(h>MAX){w=Math.round(w*MAX/h);h=MAX;}
+      canvas.width=w; canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      imageData=canvas.toDataURL('image/jpeg',0.75);
+      document.getElementById('upload-zone').classList.add('has-img');
+      document.getElementById('upload-label').style.display='none';
+      const p=document.getElementById('img-preview'); p.src=imageData; p.style.display='block';
+      document.getElementById('img-required').style.display='none';
+    };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearForm(){
+  editingId=null; imageData=null;
+  document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
+  ['f-ref','f-name','f-cost'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('upload-zone').classList.remove('has-img');
+  document.getElementById('upload-label').style.display='block';
+  const p=document.getElementById('img-preview'); p.style.display='none'; p.src='';
+  document.getElementById('img-required').style.display='none';
+  document.getElementById('f-img').value='';
+  document.getElementById('form-title').textContent='New Claim';
+  document.getElementById('autosave-status').innerHTML='';
+}
+function viewBill(id){
+  const c=claims.find(x=>x.id===id); if(!c||!c.image){alert('No bill image.'); return;}
+  document.getElementById('modal-img').src=c.image;
+  document.getElementById('img-modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('img-modal').classList.remove('open'); }
+
+// ══════════════════════════════════════════════════
+//  PDF
+// ══════════════════════════════════════════════════
+function downloadPDF(){
+  const sel=document.getElementById('dash-month').value;
+  const filtered=claims.filter(c=>c.date&&c.date.startsWith(sel));
+  const [yr,mn]=sel.split('-');
+  const mname=`${MONTHS[parseInt(mn)-1]} ${yr}`;
+  const total=filtered.reduce((s,c)=>s+Number(c.cost||0),0);
+  const sym=CURRENCY_SYMBOLS[settings.currency]||settings.currency+' ';
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  doc.setFontSize(18);doc.setFont(undefined,'bold');doc.text('Claims Register Report',14,20);
+  doc.setFontSize(11);doc.setFont(undefined,'normal');doc.setTextColor(100);
+  doc.text(`Period: ${mname}`,14,30);
+  doc.text(`Generated: ${new Date().toLocaleDateString(settings.lang)}`,14,37);
+  doc.text(`User: ${currentUser.name} (${currentUser.email})`,14,44);
+  doc.setDrawColor(200);doc.line(14,50,196,50);
+  doc.setFontSize(10);doc.setTextColor(60);
+  doc.text(`Total Claims: ${filtered.length}`,14,58);
+  doc.text(`Total Cost: ${sym}${total.toLocaleString(settings.lang,{minimumFractionDigits:2})}`,80,58);
+  const tableData=filtered.map(c=>[c.date,c.ref,c.name,sym+Number(c.cost).toLocaleString(settings.lang,{minimumFractionDigits:2}),c.image?'Yes':'No']);
+  tableData.push(['','','Total',sym+total.toLocaleString(settings.lang,{minimumFractionDigits:2}),'']);
+  doc.autoTable({startY:65,head:[['Date','Reference','Name','Cost','Bill']],body:tableData,
+    styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:[45,106,79],textColor:255,fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[240,248,244]},columnStyles:{3:{halign:'right'},4:{halign:'center'}}});
+  doc.save(`claims_${sel}_${currentUser.email.split('@')[0]}.pdf`);
+}
+
+// ══════════════════════════════════════════════════
+//  NAV & UTIL
+// ══════════════════════════════════════════════════
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  ['dashboard','claims','add','settings'].forEach((n,i)=>{
+    if(n===name) document.querySelectorAll('.nav-tab')[i].classList.add('active');
+  });
+  if(name==='claims') renderAllClaims();
+  if(name==='dashboard') renderDashboard();
+  if(name==='add'&&!editingId) clearForm();
+}
+function show(id){ document.getElementById(id).style.display='flex'; }
+function hide(id){ document.getElementById(id).style.display='none'; }
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function alert_html(type,msg){ return `<div class="alert alert-${type}">${msg}</div>`; }
+
+// ── START ──
+init();
+</script>
+</body>
+</html>
